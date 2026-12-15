@@ -43,6 +43,7 @@ jobs:
         env:
           # make the py launcher (pip path) use the Python under test
           PY_PYTHON: ${{ matrix.python }}
+          PY_PYTHON3: ${{ matrix.python }}
         run: powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
 
       - name: Confirm the Python under test was used
