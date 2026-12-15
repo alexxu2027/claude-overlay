@@ -22,8 +22,12 @@ terminal. Press **Alt+C** from anywhere to show or hide it.
 ## Requirements
 
 - Windows 10 or 11 (x64 or ARM64)
-- Python 3.10 or later
+- Python 3.10 or later (3.11 or later on ARM, the first version built for it),
+  or [uv](https://docs.astral.sh/uv/)
 - Claude Code installed and logged in. Check that `claude` works in a terminal.
+
+Each push is tested on clean x64 and ARM Windows machines: the install script,
+the window against a stand-in for `claude`, and a launch from the shortcut.
 
 ## Install
 
@@ -37,6 +41,8 @@ This creates a `.venv` with PySide6 and adds **Claude Overlay** to the Start
 Menu. Add `-Startup` to also open it when you log in.
 
 To run it by hand instead: `.venv\Scripts\python.exe overlay.py`.
+
+If the window never appears, look in `%APPDATA%\claude-overlay\error.log`.
 
 ## Using it
 
