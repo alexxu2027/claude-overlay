@@ -656,5 +656,15 @@ def main():
     sys.exit(code)
 
 
+def log_crash(*exc_info):
+    """With no console window, errors would vanish; keep them in error.log."""
+    import traceback
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    with open(APP_DIR / "error.log", "a", encoding="utf-8") as f:
+        f.write("".join(traceback.format_exception(*exc_info)) + "\n")
+    sys.__excepthook__(*exc_info)
+
+
 if __name__ == "__main__":
+    sys.excepthook = log_crash
     main()

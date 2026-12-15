@@ -1,0 +1,70 @@
+name: Install test
+
+# Installs Claude Overlay on fresh Windows machines and runs it against a fake
+# `claude`, since these machines have no Claude Code login.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  install:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }} / ${{ matrix.installer }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        python: ["3.10", "3.13"]
+        installer: [pip, uv]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - if: matrix.installer == 'uv'
+        uses: astral-sh/setup-uv@v6
+
+      - name: Hide uv for the pip variant
+        if: matrix.installer == 'pip'
+        shell: pwsh
+        run: |
+          $uv = Get-Command uv -ErrorAction SilentlyContinue
+          if ($uv) { Rename-Item $uv.Source "$($uv.Source).hidden"; "hid $($uv.Source)" } else { "uv not present" }
+
+      - name: Run install.ps1
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+
+      - name: Check what was installed
+        shell: pwsh
+        run: |
+          .venv\Scripts\python.exe -c "import sys, platform, PySide6; print(sys.version, platform.machine(), 'PySide6', PySide6.__version__)"
+          $lnk = "$([Environment]::GetFolderPath('Programs'))\Claude Overlay.lnk"
+          if (-not (Test-Path $lnk)) { throw "Start Menu shortcut missing" }
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          "shortcut -> $($s.TargetPath) $($s.Arguments)"
+          if (-not (Test-Path $s.TargetPath)) { throw "Shortcut target missing" }
+
+      - name: Smoke test against a fake claude
+        shell: pwsh
+        run: |
+          $env:PATH = "$PWD\tests\bin;" + $env:PATH
+          .venv\Scripts\python.exe tests\smoke_test.py
+          if ($LASTEXITCODE) { throw "smoke test failed" }
+
+      - name: Launch from the shortcut like a user would
+        shell: pwsh
+        run: |
+          $env:PATH = "$PWD\tests\bin;" + $env:PATH
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Claude Overlay.lnk")
+          $p = Start-Process $s.TargetPath -ArgumentList $s.Arguments -WorkingDirectory $s.WorkingDirectory -PassThru
+          Start-Sleep 10
+          $log = "$env:APPDATA\claude-overlay\error.log"
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.HasExited) { throw "Overlay exited early with code $($p.ExitCode)" }
+          "overlay still running after 10 seconds"
+          Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $p.Id } | ForEach-Object { "child: $($_.Name)" }
+          Stop-Process -Id $p.Id -Force
